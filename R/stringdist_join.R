@@ -53,18 +53,20 @@ stringdist_join <- function(x, y, by = NULL, max_dist = 2,
     max_dist <- .5
   }
 
+  # Match forwarded arguments in stringdist's order, including unnamed weights.
+  default_edit_costs <- function(useBytes = FALSE, weight, ...) {
+    !useBytes && missing(weight)
+  }
+  prune_by_length <- method %in% c("osa", "lv", "dl") && default_edit_costs(...)
+
   match_fun <- function(v1, v2) {
     if (ignore_case) {
       v1 <- stringr::str_to_lower(v1)
       v2 <- stringr::str_to_lower(v2)
     }
 
-    # shortcut for Levenshtein-like methods: if the difference in
-    # string length is greater than the maximum string distance, the
-    # edit distance must be at least that large
-
-    # length is much faster to compute than string distance
-    if (method %in% c("osa", "lv", "dl")) {
+    # With unit insertion and deletion costs, the length difference is a lower bound.
+    if (prune_by_length) {
       length_diff <- abs(stringr::str_length(v1) - stringr::str_length(v2))
       include <- length_diff <= max_dist
 

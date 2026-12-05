@@ -333,3 +333,16 @@ test_that("stringdist_ joins where there are no overlapping rows still get a dis
   expect_equal(a, result)
 })
 
+test_that("edit joins respect fractional insertion and deletion costs", {
+  x <- data.frame(name = "Ann")
+  y <- data.frame(name = c("Anne", "Annie"))
+  costs <- c(d = 0.25, i = 0.25, s = 1, t = 1)
+
+  for (method in c("osa", "lv", "dl")) {
+    result <- stringdist_inner_join(x, y, by = "name", method = method,
+                                    max_dist = 0.25, weight = costs,
+                                    distance_col = "distance")
+    expect_equal(result$name.y, "Anne")
+    expect_equal(result$distance, 0.25)
+  }
+})
