@@ -23,6 +23,10 @@
 #'   vincentyellipsoid, and on fuzzy joins should only be used when there are
 #'   very few pairs and accuracy is imperative.
 #'
+#'   When dbscan is installed, the default Haversine join can use a spatial
+#'   index to find nearby candidates. The distance and cutoff are still
+#'   computed with geosphere.
+#'
 #'   If you need to use a custom geo method, you may want to write it directly
 #'   with the \code{multi_by} and \code{multi_match_fun} arguments to
 #'   \code{fuzzy_join}.
@@ -119,7 +123,47 @@ geo_join <- function(x, y, by = NULL, max_dist,
     ret
   }
 
-  ensure_distance_col(fuzzy_join(x, y, multi_by = by, multi_match_fun = match_fun, mode = mode), distance_col, mode)
+  valid_coords <- function(data, cols) {
+    lon <- data[[cols[1]]]
+    lat <- data[[cols[2]]]
+    nrow(data) > 0 && is.numeric(lon) && is.numeric(lat) &&
+      all(is.finite(lon) & abs(lon) <= 180) && all(is.finite(lat) & abs(lat) <= 90)
+  }
+
+  if (method == "haversine" && ...length() == 0L && is.numeric(max_dist) &&
+      length(max_dist) == 1L && is.finite(max_dist) && max_dist >= 0 &&
+      valid_coords(x, by$x) && valid_coords(y, by$y) &&
+      requireNamespace("dbscan", quietly = TRUE)) {
+    to_meters <- if (unit == "miles") 1609.344 else 1000
+    radius <- formals(geosphere::distHaversine)$r
+    angle <- min(pi, max_dist * to_meters / radius)
+    # Round outwards so that candidates exactly at the cutoff reach the distance check.
+    chord <- 2 * sin(angle / 2) + 64 * .Machine$double.eps
+    index_matches <- function(v1, v2) haversine_matches(v1, v2, chord, match_fun)
+    result <- fuzzy_join(x, y, multi_by = by, index_match_fun = index_matches, mode = mode)
+  } else {
+    result <- fuzzy_join(x, y, multi_by = by, multi_match_fun = match_fun, mode = mode)
+  }
+  ensure_distance_col(result, distance_col, mode)
+}
+
+haversine_matches <- function(x, y, chord, match_fun) {
+  # On the unit sphere, arc distance increases monotonically with the chord.
+  xyz <- function(coords) {
+    lon <- coords[[1]] * (pi / 180)
+    lat <- coords[[2]] * (pi / 180)
+    cbind(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat))
+  }
+  neighbors <- dbscan::frNN(xyz(y), eps = chord, query = xyz(x), sort = FALSE)$id
+  i <- rep(seq_along(neighbors), lengths(neighbors))
+  j <- as.integer(unlist(neighbors, use.names = FALSE))
+  pairs <- tibble::tibble(x = i, y = j)
+  if (!length(i)) return(pairs)
+
+  distances <- match_fun(as.matrix(x)[i, , drop = FALSE], as.matrix(y)[j, , drop = FALSE])
+  keep <- which(distances[[1]])
+  if (!length(keep)) return(pairs[keep, ])
+  dplyr::bind_cols(pairs[keep, ], distances[keep, -1, drop = FALSE])
 }
 
 
