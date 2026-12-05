@@ -114,3 +114,22 @@ test_that("geo joins where there are no overlapping rows still get a distance co
   result <- geo_anti_join(a, b, by = c("lat", "lon"), max_dist = 1, distance_col = "distance")
   expect_equal(a, result)
 })
+
+test_that("indexed haversine joins agree with exhaustive distances", {
+  skip_if_not_installed("dbscan")
+  x <- data.frame(id = 1:5, lon = c(0, 0, 179.999, 0, 10),
+                  lat = c(0, 0, 0, 89.999, -70))
+  y <- data.frame(id = 1:5, longitude = c(0, 0, -179.999, 180, 1),
+                  latitude = c(0, 0, 0, 89.999, 0))
+  by <- c(lat = "latitude", lon = "longitude")
+  boundary <- geosphere::distHaversine(c(0, 0), c(1, 0)) / 1000
+
+  for (km in c(0, 1, boundary, 21000)) {
+    for (mode in c("inner", "left", "right", "full", "semi", "anti")) {
+      run <- function(...) geo_join(x, y, by, km, unit = "km", mode = mode,
+                                    distance_col = "distance", ...)
+      # An explicitly supplied radius takes the exhaustive geosphere path.
+      expect_identical(run(), run(r = 6378137))
+    }
+  }
+})

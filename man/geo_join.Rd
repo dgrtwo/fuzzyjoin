@@ -117,6 +117,10 @@ the geosphere package.
   vincentyellipsoid, and on fuzzy joins should only be used when there are
   very few pairs and accuracy is imperative.
 
+   When dbscan is installed, the default Haversine join can use a spatial
+   index to find nearby candidates. The distance and cutoff are still
+   computed with geosphere.
+
   If you need to use a custom geo method, you may want to write it directly
   with the \code{multi_by} and \code{multi_match_fun} arguments to
   \code{fuzzy_join}.
