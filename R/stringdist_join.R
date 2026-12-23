@@ -18,6 +18,9 @@
 #'
 #' @details If \code{method = "soundex"}, the \code{max_dist} is automatically
 #'   set to 0.5, since soundex returns either a 0 (match) or a 1 (no match).
+#'   Similarly, if \code{method} is \code{"cosine"}, \code{"jaccard"}, or
+#'   \code{"jw"} and \code{max_dist} is not specified, \code{max_dist} defaults
+#'   to 0.5 because these metrics are normalized between 0 and 1.
 #'
 #' @examples
 #'
@@ -50,6 +53,9 @@ stringdist_join <- function(x, y, by = NULL, max_dist = 2,
   if (method == "soundex") {
     # soundex always returns 0 or 1, so any other max_dist would
     # lead either to always matching or never matching
+    max_dist <- .5
+  } else if (method %in% c("cosine", "jaccard", "jw") && missing(max_dist)) {
+    # normalized metrics range from 0 to 1, so max_dist = 2 would match everything
     max_dist <- .5
   }
 

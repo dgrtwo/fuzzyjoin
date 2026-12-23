@@ -219,6 +219,32 @@ test_that("stringdist_join can use soundex matching", {
 })
 
 
+test_that("stringdist_join defaults max_dist to 0.5 for normalized metrics", {
+  a <- tibble::tibble(x = c("apple", "apply", "orange"))
+  b <- tibble::tibble(y = c("apple", "apricot", "zzzzz"))
+
+  for (m in c("cosine", "jaccard", "jw")) {
+    default_res <- stringdist_inner_join(a, b, by = c(x = "y"), method = m,
+                                         distance_col = "distance")
+    explicit_05 <- stringdist_inner_join(a, b, by = c(x = "y"), method = m,
+                                         max_dist = 0.5, distance_col = "distance")
+    explicit_0 <- stringdist_inner_join(a, b, by = c(x = "y"), method = m,
+                                        max_dist = 0, distance_col = "distance")
+    explicit_2 <- stringdist_inner_join(a, b, by = c(x = "y"), method = m,
+                                        max_dist = 2, distance_col = "distance")
+
+    expect_equal(default_res, explicit_05)
+    expect_lt(nrow(default_res), nrow(a) * nrow(b))
+    expect_true(all(default_res$distance <= 0.5))
+
+    expect_equal(nrow(explicit_0), 1)
+    expect_equal(explicit_0$x, "apple")
+    expect_equal(explicit_0$y, "apple")
+    expect_equal(nrow(explicit_2), nrow(a) * nrow(b))
+  }
+})
+
+
 test_that("stringdist_join renames similar columns", {
   d <- tibble::tibble(cut = c(
     "Idea", "Premiums", "Premiom",
